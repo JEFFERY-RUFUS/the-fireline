@@ -158,11 +158,14 @@ def _plot_session_on_ax(
         f"{title}\nBurned: {m.hectares_burned:.0f} ha | Active: {m.active_fire_ha:.0f} ha | {cont_txt}",
         fontsize=9.6,
         fontweight="bold",
+        color="#f8fafc",
         pad=7,
     )
-    ax.set_xlabel("East–West (×100 m cells)", fontsize=8)
-    ax.set_ylabel("North–South (×100 m cells)", fontsize=8)
-    ax.tick_params(labelsize=7)
+    ax.set_xlabel("East–West (×100 m cells)", fontsize=8, color="#cbd5e1")
+    ax.set_ylabel("North–South (×100 m cells)", fontsize=8, color="#cbd5e1")
+    ax.tick_params(labelsize=7, colors="#cbd5e1")
+    for spine in ax.spines.values():
+        spine.set_edgecolor("#475569")
 
 
 def render_side_by_side(
@@ -172,7 +175,9 @@ def render_side_by_side(
     show_targets: bool = True,
 ) -> plt.Figure:
     """Render Policy A and Policy B side-by-side with shared legend."""
-    fig, axes = plt.subplots(1, 2, figsize=(12.2, 6.2), dpi=120)
+    fig, axes = plt.subplots(1, 2, figsize=(12.2, 6.2), dpi=120, facecolor="#0f172a")
+    for ax in axes:
+        ax.set_facecolor("#0f172a")
     _plot_session_on_ax(
         axes[0],
         sess_a,
@@ -193,7 +198,7 @@ def render_side_by_side(
         f"SYNTHETIC SIMULATION (NOT an operational forecast) — t = {step * STEP_MINUTES} min (Step {step})",
         fontsize=10.5,
         fontweight="bold",
-        color="#7f1d1d",
+        color="#fca5a5",
         y=0.99,
     )
 
@@ -217,8 +222,9 @@ def render_side_by_side(
         ncol=5,
         fontsize=7.6,
         frameon=True,
-        facecolor="#f8fafc",
-        edgecolor="#cbd5e1",
+        facecolor="#1e293b",
+        edgecolor="#475569",
+        labelcolor="#f8fafc",
         bbox_to_anchor=(0.5, 0.005),
     )
     plt.tight_layout(rect=[0.0, 0.085, 1.0, 0.955])

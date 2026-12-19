@@ -52,13 +52,17 @@ st.set_page_config(
 
 CUSTOM_CSS = """
 <style>
+.stApp {
+    background: radial-gradient(circle at top right, #1e1b2e 0%, #0b1120 55%, #090d16 100%);
+}
 .fireline-hero {
     background: linear-gradient(120deg, #7f1d1d 0%, #c2410c 52%, #d97706 100%);
     padding: 18px 22px;
     border-radius: 12px;
     color: #ffffff;
     margin-bottom: 14px;
-    box-shadow: 0 4px 14px rgba(127, 29, 29, 0.22);
+    box-shadow: 0 6px 20px rgba(234, 88, 12, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.14);
 }
 .fireline-hero h1 {
     margin: 0;
@@ -74,7 +78,7 @@ CUSTOM_CSS = """
 }
 .fireline-pill {
     display: inline-block;
-    background: rgba(17, 24, 39, 0.35);
+    background: rgba(15, 23, 42, 0.45);
     border: 1px solid rgba(255, 255, 255, 0.28);
     color: #ffffff;
     padding: 3px 10px;
@@ -84,31 +88,31 @@ CUSTOM_CSS = """
     margin-right: 6px;
 }
 .kpi-card {
-    background: #ffffff;
+    background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
     border-radius: 10px;
     padding: 12px 14px;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    border: 1px solid #334155;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
 }
-.kpi-a { border-left: 5px solid #ea580c; }
-.kpi-b { border-left: 5px solid #0d9488; }
-.kpi-delta { border-left: 5px solid #2563eb; }
+.kpi-a { border-left: 5px solid #f97316; }
+.kpi-b { border-left: 5px solid #14b8a6; }
+.kpi-delta { border-left: 5px solid #38bdf8; }
 .kpi-label {
     font-size: 0.76rem;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    color: #64748b;
+    color: #94a3b8;
     font-weight: 700;
 }
 .kpi-value {
     font-size: 1.35rem;
     font-weight: 800;
-    color: #0f172a;
+    color: #f8fafc;
     margin-top: 2px;
 }
 .kpi-sub {
     font-size: 0.80rem;
-    color: #475569;
+    color: #cbd5e1;
     margin-top: 2px;
 }
 </style>
