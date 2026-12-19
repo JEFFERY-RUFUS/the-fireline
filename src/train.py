@@ -59,18 +59,17 @@ def save_not_trained_status(data_dir: Path, reason: str, inspection: dict[str, o
     METRICS_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Train CPU-friendly wildfire spread model on Kaggle data.")
-    parser.add_argument("--source", default="kaggle", choices=["kaggle", "organizer"])
-    parser.add_argument("--data-dir", type=Path, default=DEFAULT_RAW_DIR)
-    parser.add_argument("--max-train", type=int, default=200)
-    parser.add_argument("--max-val", type=int, default=60)
-    parser.add_argument("--max-test", type=int, default=100)
-    parser.add_argument("--candidate-radius", type=float, default=3.0)
-    parser.add_argument("--seed", type=int, default=42)
-    args = parser.parse_args()
-
-    loader = get_loader(source=args.source, data_dir=args.data_dir)
+def run_training(
+    source: str = "kaggle",
+    data_dir: Path = DEFAULT_RAW_DIR,
+    max_train: int = 200,
+    max_val: int = 60,
+    max_test: int = 100,
+    candidate_radius: float = 3.0,
+    seed: int = 42,
+) -> dict[str, object]:
+    """Run dataset inspection, training, and held-out evaluation; return metrics dict."""
+    loader = get_loader(source=source, data_dir=data_dir)
     inspection = loader.inspect()
     print("=== DATASET INSPECTION ===")
     print(json.dumps(inspection.to_dict(), indent=2))
@@ -79,18 +78,18 @@ def main() -> None:
         print()
         print(MANUAL_DOWNLOAD_STEPS)
         save_not_trained_status(
-            data_dir=args.data_dir,
-            reason="Dataset files not found in data/raw/.",
+            data_dir=data_dir,
+            reason=f"Dataset files not found in {data_dir}.",
             inspection=inspection.to_dict(),
         )
         print(f"\nSaved honest status to {METRICS_PATH} ('Not trained').")
-        return
+        return json.loads(METRICS_PATH.read_text(encoding="utf-8"))
 
     splits = loader.load_splits(
-        max_train=args.max_train,
-        max_val=args.max_val,
-        max_test=args.max_test,
-        seed=args.seed,
+        max_train=max_train,
+        max_val=max_val,
+        max_test=max_test,
+        seed=seed,
     )
     train_samples = splits["train"]
     val_samples = splits["val"]
@@ -99,18 +98,18 @@ def main() -> None:
     env_features = select_common_env_features(train_samples + val_samples + test_samples)
     print(f"\nUsing common environmental features ({len(env_features)}): {env_features}")
 
-    train_ds = build_candidate_dataset(train_samples, env_features, candidate_radius=args.candidate_radius)
-    val_ds = build_candidate_dataset(val_samples, env_features, candidate_radius=args.candidate_radius)
-    test_ds = build_candidate_dataset(test_samples, env_features, candidate_radius=args.candidate_radius)
+    train_ds = build_candidate_dataset(train_samples, env_features, candidate_radius=candidate_radius)
+    val_ds = build_candidate_dataset(val_samples, env_features, candidate_radius=candidate_radius)
+    test_ds = build_candidate_dataset(test_samples, env_features, candidate_radius=candidate_radius)
 
     if train_ds.n_positives == 0 or train_ds.n_candidates == 0 or test_ds.n_candidates == 0:
         save_not_trained_status(
-            data_dir=args.data_dir,
+            data_dir=data_dir,
             reason="Insufficient active-fire / newly-burning candidate cells in loaded subset.",
             inspection=inspection.to_dict(),
         )
         print("Insufficient positive candidate cells to train. Saved 'Not trained'.")
-        return
+        return json.loads(METRICS_PATH.read_text(encoding="utf-8"))
 
     print(
         f"Train: {train_ds.n_examples_used}/{train_ds.n_examples_total} examples, "
@@ -125,7 +124,7 @@ def main() -> None:
         f"{test_ds.n_candidates} candidate cells, {test_ds.n_positives} positive"
     )
 
-    model = train_logistic_spread_model(train_ds.X, train_ds.y, seed=args.seed)
+    model = train_logistic_spread_model(train_ds.X, train_ds.y, seed=seed)
 
     # Tune probability threshold strictly on validation split
     val_probs = model.predict_proba(val_ds.X)[:, 1] if val_ds.n_candidates > 0 else np.array([])
@@ -146,7 +145,7 @@ def main() -> None:
             "env_features": env_features,
             "feature_names": train_ds.feature_names,
             "threshold": best_thr,
-            "candidate_radius": args.candidate_radius,
+            "candidate_radius": candidate_radius,
         },
         MODEL_PATH,
     )
@@ -161,7 +160,7 @@ def main() -> None:
             chosen_sample = s
 
     risk_map, cand_mask = predict_sample_risk_map(
-        model, chosen_sample, env_features=env_features, candidate_radius=args.candidate_radius
+        model, chosen_sample, env_features=env_features, candidate_radius=candidate_radius
     )
     np.savez_compressed(
         EXAMPLE_PATH,
@@ -176,7 +175,7 @@ def main() -> None:
     metrics_payload = {
         "status": "trained",
         "trained": True,
-        "source": args.source,
+        "source": source,
         "dataset_url": KAGGLE_URL,
         "dataset_disclaimer": (
             "Public substitute dataset (U.S., ~1 km resolution, daily intervals). "
@@ -184,11 +183,11 @@ def main() -> None:
             "Do NOT upsample and claim validation of 100 m or 10-minute simulator forecasts."
         ),
         "subset_caps": {
-            "max_train": args.max_train,
-            "max_val": args.max_val,
-            "max_test": args.max_test,
-            "seed": args.seed,
-            "candidate_radius_cells": args.candidate_radius,
+            "max_train": max_train,
+            "max_val": max_val,
+            "max_test": max_test,
+            "seed": seed,
+            "candidate_radius_cells": candidate_radius,
         },
         "splits_used": {
             "train_examples_total": train_ds.n_examples_total,
@@ -223,6 +222,29 @@ def main() -> None:
     print("\n=== HELD-OUT TEST EVALUATION (same examples & eligible cells) ===")
     print("Baseline:", json.dumps(baseline_metrics.to_dict(), indent=2))
     print("Model:   ", json.dumps(model_metrics.to_dict(), indent=2))
+    return metrics_payload
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Train CPU-friendly wildfire spread model on Kaggle data.")
+    parser.add_argument("--source", default="kaggle", choices=["kaggle", "organizer"])
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_RAW_DIR)
+    parser.add_argument("--max-train", type=int, default=200)
+    parser.add_argument("--max-val", type=int, default=60)
+    parser.add_argument("--max-test", type=int, default=100)
+    parser.add_argument("--candidate-radius", type=float, default=3.0)
+    parser.add_argument("--seed", type=int, default=42)
+    args = parser.parse_args()
+
+    run_training(
+        source=args.source,
+        data_dir=args.data_dir,
+        max_train=args.max_train,
+        max_val=args.max_val,
+        max_test=args.max_test,
+        candidate_radius=args.candidate_radius,
+        seed=args.seed,
+    )
 
 
 if __name__ == "__main__":

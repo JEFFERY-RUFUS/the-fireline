@@ -8,6 +8,7 @@ Launch locally with:
 from __future__ import annotations
 
 import json
+import zipfile
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -18,7 +19,7 @@ from src.data_loader import (
     DEFAULT_RAW_DIR,
     KAGGLE_FEATURE_METADATA,
     MANUAL_DOWNLOAD_STEPS,
-    KaggleNextDayWildfireLoader,
+    get_loader,
 )
 from src.dispatch import POLICY_LABELS, DispatchSession
 from src.scenarios import (
@@ -29,6 +30,7 @@ from src.scenarios import (
     build_scenario,
     list_scenarios,
 )
+from src.train import run_training
 from src.viz import (
     LEGEND_COLORS,
     render_kaggle_example,
@@ -366,7 +368,7 @@ def _render_sim_tab() -> None:
 
 
 def _render_kaggle_tab() -> None:
-    st.header("Kaggle Next Day Wildfire Spread — Separate Model Experiment")
+    st.header("Dataset & Spread Model Experiment (Separate from Simulator)")
     st.error(
         "**Resolution & Scope Limitations:**\n"
         "- The Kaggle dataset is **U.S. wildfire data at ~1 km resolution and daily intervals**.\n"
@@ -375,7 +377,73 @@ def _render_kaggle_tab() -> None:
         "mandatory core-data requirement."
     )
 
-    loader = KaggleNextDayWildfireLoader(data_dir=DEFAULT_RAW_DIR)
+    with st.expander("Test With a Different Dataset / Upload Files in App", expanded=True):
+        dc1, dc2 = st.columns([1, 2])
+        source_choice = dc1.selectbox(
+            "Dataset loader",
+            options=["kaggle", "organizer"],
+            format_func=lambda x: "Kaggle Next Day Wildfire (.tfrecord)" if x == "kaggle" else "Organizer Dataset Stub",
+        )
+        custom_dir_str = dc2.text_input(
+            "Local dataset folder path",
+            value=str(DEFAULT_RAW_DIR),
+            help="Point to any local folder containing extracted dataset files (default: data/raw).",
+        )
+        target_dir = Path(custom_dir_str).expanduser()
+
+        uploaded_files = st.file_uploader(
+            "Optional: upload `.tfrecord` files or a `.zip` archive directly into the selected folder",
+            type=["tfrecord", "zip"],
+            accept_multiple_files=True,
+        )
+        if uploaded_files:
+            target_dir.mkdir(parents=True, exist_ok=True)
+            saved_names: list[str] = []
+            for up in uploaded_files:
+                fname = Path(up.name).name
+                dest = target_dir / fname
+                dest.write_bytes(up.getbuffer())
+                if fname.lower().endswith(".zip"):
+                    with zipfile.ZipFile(dest, "r") as zf:
+                        for member in zf.infolist():
+                            if member.is_dir():
+                                continue
+                            # Guard against zip-slip paths
+                            safe_name = Path(member.filename).name
+                            if not safe_name:
+                                continue
+                            out_path = target_dir / safe_name
+                            with zf.open(member) as src_fh, out_path.open("wb") as dst_fh:
+                                dst_fh.write(src_fh.read())
+                            saved_names.append(safe_name)
+                else:
+                    saved_names.append(fname)
+            st.success(f"Saved {len(saved_names)} file(s) to `{target_dir}`.")
+
+        sc1, sc2, sc3, sc4, sc5 = st.columns([1, 1, 1, 1, 1.4])
+        max_train = int(sc1.number_input("Max train", min_value=10, max_value=2000, value=200, step=20))
+        max_val = int(sc2.number_input("Max val", min_value=5, max_value=500, value=60, step=10))
+        max_test = int(sc3.number_input("Max test", min_value=5, max_value=500, value=100, step=10))
+        train_seed = int(sc4.number_input("Split/model seed", min_value=0, max_value=99999, value=42, step=1))
+        if sc5.button("🚀 Inspect & Train Model", use_container_width=True, type="primary"):
+            with st.spinner("Inspecting dataset and running CPU training/evaluation..."):
+                try:
+                    result = run_training(
+                        source=source_choice,
+                        data_dir=target_dir,
+                        max_train=max_train,
+                        max_val=max_val,
+                        max_test=max_test,
+                        seed=train_seed,
+                    )
+                    if result.get("trained"):
+                        st.success("Training and held-out evaluation completed!")
+                    else:
+                        st.warning(f"Status: {result.get('status')} — {result.get('reason')}")
+                except NotImplementedError as exc:
+                    st.error(str(exc))
+
+    loader = get_loader(source=source_choice, data_dir=target_dir)
     inspection = loader.inspect()
 
     metrics_data: dict[str, object] | None = None
