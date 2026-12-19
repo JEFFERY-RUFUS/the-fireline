@@ -115,35 +115,42 @@ CUSTOM_CSS = """
     color: #cbd5e1;
     margin-top: 2px;
 }
-/* Sleek segmented pill tab bar */
+/* Sleek segmented pill taskbar */
 div[data-baseweb="tab-list"] {
-    background: linear-gradient(90deg, #0f172a 0%, #1e293b 100%);
-    padding: 6px 8px;
-    border-radius: 12px;
-    border: 1px solid #334155;
-    gap: 8px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+    display: flex !important;
+    width: 100% !important;
+    background: #0b1120 !important;
+    padding: 8px 10px !important;
+    border-radius: 16px !important;
+    border: 1.5px solid #334155 !important;
+    gap: 10px !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45) !important;
 }
 button[data-baseweb="tab"] {
-    border-radius: 9px !important;
-    padding: 8px 18px !important;
-    color: #cbd5e1 !important;
-    background: transparent !important;
+    flex: 1 1 0 !important;
+    justify-content: center !important;
+    border-radius: 999px !important;
+    padding: 10px 18px !important;
+    color: #e2e8f0 !important;
+    background: #1e293b !important;
     font-weight: 600 !important;
     font-size: 0.92rem !important;
     transition: all 0.2s ease !important;
-    border: 1px solid transparent !important;
+    border: 1.5px solid #475569 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 button[data-baseweb="tab"]:hover {
-    background: rgba(249, 115, 22, 0.14) !important;
+    background: #334155 !important;
     color: #ffffff !important;
-    border-color: rgba(249, 115, 22, 0.35) !important;
+    border-color: #fb923c !important;
+    transform: translateY(-1px);
 }
 button[data-baseweb="tab"][aria-selected="true"] {
-    background: linear-gradient(120deg, #ea580c 0%, #d97706 100%) !important;
+    background: linear-gradient(120deg, #ea580c 0%, #f59e0b 100%) !important;
     color: #ffffff !important;
     font-weight: 700 !important;
-    box-shadow: 0 3px 12px rgba(234, 88, 12, 0.45) !important;
+    border: 1.5px solid #fed7aa !important;
+    box-shadow: 0 4px 14px rgba(234, 88, 12, 0.55) !important;
 }
 div[data-baseweb="tab-highlight"] {
     display: none !important;
