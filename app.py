@@ -11,6 +11,8 @@ import json
 import zipfile
 from pathlib import Path
 
+from dataclasses import replace
+
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
@@ -30,6 +32,7 @@ from src.scenarios import (
     build_scenario,
     list_scenarios,
 )
+from src.simulation import BURNED_OUT, FIRELINE, UNBURNED
 from src.train import run_training
 from src.viz import (
     LEGEND_COLORS,
@@ -162,12 +165,68 @@ div[data-baseweb="tab-border"] {
 """
 
 
-def _init_or_reset_sessions(scenario_id: str, seed: int, max_steps: int) -> None:
+def _init_or_reset_sessions(
+    scenario_id: str,
+    seed: int,
+    max_steps: int,
+    disabled_crew_ids: tuple[str, ...] = (),
+    firebreak_cfg: tuple[bool, str, int, int, int] = (False, "Vertical", 32, 22, 16),
+) -> None:
     scenario = build_scenario(scenario_id=scenario_id, seed=seed, max_steps=max_steps)
+    if disabled_crew_ids:
+        scenario.crews = [
+            replace(c, available=(c.crew_id not in disabled_crew_ids))
+            for c in scenario.crews
+        ]
     st.session_state["scenario"] = scenario
-    st.session_state["scenario_key"] = (scenario_id, seed, max_steps)
-    st.session_state["sess_a"] = DispatchSession(scenario=scenario, policy_id="nearest_front")
-    st.session_state["sess_b"] = DispatchSession(scenario=scenario, policy_id="risk_aware")
+    st.session_state["scenario_key"] = (scenario_id, seed, max_steps, disabled_crew_ids, firebreak_cfg)
+    sess_a = DispatchSession(scenario=scenario, policy_id="nearest_front")
+    sess_b = DispatchSession(scenario=scenario, policy_id="risk_aware")
+
+    fb_enabled, fb_orient, fb_r, fb_c, fb_len = firebreak_cfg
+    if fb_enabled:
+        half = fb_len // 2
+        for sess in (sess_a, sess_b):
+            for offset in range(-half, half + 1):
+                rr = fb_r + (offset if fb_orient == "Vertical" else 0)
+                cc = fb_c + (offset if fb_orient == "Horizontal" else 0)
+                if 0 <= rr < GRID_SIZE and 0 <= cc < GRID_SIZE and sess.state.grid[rr, cc] == UNBURNED:
+                    sess.state.grid[rr, cc] = FIRELINE
+
+    st.session_state["sess_a"] = sess_a
+    st.session_state["sess_b"] = sess_b
+
+
+def _build_aar_markdown(
+    scenario_title: str,
+    scenario_desc: str,
+    step_now: int,
+    max_steps: int,
+    m_a: dict[str, object],
+    m_b: dict[str, object],
+) -> str:
+    """Generate a concise offline After-Action Report (AAR) in Markdown."""
+    delta_ha = float(m_b["hectares_burned"]) - float(m_a["hectares_burned"])
+    delta_km = float(m_b["crew_distance_km"]) - float(m_a["crew_distance_km"])
+    delta_res = int(m_b["resource_units_used"]) - int(m_a["resource_units_used"])
+    return (
+        f"# THE FIRELINE — Incident After-Action Brief\n\n"
+        f"> **Disclaimer:** Synthetic 64×64 (100 m/cell, 10-min steps) simulation only. "
+        f"Not an operational wildfire forecast and not measured in a real wildfire.\n\n"
+        f"## Scenario\n"
+        f"- **Title:** {scenario_title}\n"
+        f"- **Description:** {scenario_desc}\n"
+        f"- **Progress:** Step {step_now} / {max_steps} ({step_now * STEP_MINUTES} min)\n\n"
+        f"## Policy Comparison (Identical Initial State, Weather & Seed)\n"
+        f"| Metric | Policy A (Nearest Front) | Policy B (Risk-Aware) | Delta (B − A) |\n"
+        f"|---|---:|---:|---:|\n"
+        f"| Status | {_format_containment(m_a)} | {_format_containment(m_b)} | — |\n"
+        f"| Burned Area (ha) | {m_a['hectares_burned']:.1f} | {m_b['hectares_burned']:.1f} | {delta_ha:+.1f} ha |\n"
+        f"| Active Fire (ha) | {m_a['active_fire_ha']:.1f} | {m_b['active_fire_ha']:.1f} | {float(m_b['active_fire_ha']) - float(m_a['active_fire_ha']):+.1f} ha |\n"
+        f"| Resource Units | {m_a['resource_units_used']} | {m_b['resource_units_used']} | {delta_res:+d} |\n"
+        f"| Crew Distance (km) | {m_a['crew_distance_km']:.2f} | {m_b['crew_distance_km']:.2f} | {delta_km:+.2f} km |\n"
+        f"| Fireline Built (cells) | {m_a['fireline_cells']} | {m_b['fireline_cells']} | {int(m_b['fireline_cells']) - int(m_a['fireline_cells']):+d} |\n"
+    )
 
 
 def _render_legend_bar() -> None:
@@ -221,12 +280,34 @@ def _render_sim_tab() -> None:
         show_targets = st.checkbox("Show crew target vectors", value=True)
 
         st.divider()
+        st.subheader("Commander What-If Overrides")
+        base_sc = build_scenario(scenario_id=scenario_id, seed=seed, max_steps=max_steps)
+        default_disabled = [c.crew_id for c in base_sc.crews if not c.available]
+        disabled_list = st.multiselect(
+            "Take crews offline (what-if)",
+            options=[c.crew_id for c in base_sc.crews],
+            default=default_disabled,
+            help="Simulate crew unavailability identically across both Policy A and Policy B.",
+        )
+        fb_enabled = st.checkbox("Pre-cut emergency firebreak", value=False)
+        fb_orient = "Vertical"
+        fb_r, fb_c, fb_len = 32, 30, 14
+        if fb_enabled:
+            fb_orient = st.radio("Orientation", ["Vertical", "Horizontal"], horizontal=True)
+            fb_r = st.slider("Center Row", 5, GRID_SIZE - 6, 32)
+            fb_c = st.slider("Center Col", 5, GRID_SIZE - 6, 30)
+            fb_len = st.slider("Length (cells)", 6, 28, 14, step=2)
+
+        disabled_crew_ids = tuple(sorted(disabled_list))
+        firebreak_cfg = (fb_enabled, fb_orient, fb_r, fb_c, fb_len)
+
+        st.divider()
         st.caption(f"Horizon: {max_steps * STEP_MINUTES} min ({max_steps * STEP_MINUTES / 60:.1f} h)")
         st.caption("All assets run locally with zero external APIs or map tiles.")
 
-    key = (scenario_id, seed, max_steps)
+    key = (scenario_id, seed, max_steps, disabled_crew_ids, firebreak_cfg)
     if "scenario_key" not in st.session_state or st.session_state["scenario_key"] != key:
-        _init_or_reset_sessions(scenario_id, seed, max_steps)
+        _init_or_reset_sessions(scenario_id, seed, max_steps, disabled_crew_ids, firebreak_cfg)
 
     scenario = st.session_state["scenario"]
     sess_a: DispatchSession = st.session_state["sess_a"]
@@ -243,7 +324,7 @@ def _render_sim_tab() -> None:
         sess_a.step()
         sess_b.step()
     if c3.button("↺ Reset", use_container_width=True):
-        _init_or_reset_sessions(scenario_id, seed, max_steps)
+        _init_or_reset_sessions(scenario_id, seed, max_steps, disabled_crew_ids, firebreak_cfg)
         scenario = st.session_state["scenario"]
         sess_a = st.session_state["sess_a"]
         sess_b = st.session_state["sess_b"]
@@ -326,6 +407,21 @@ def _render_sim_tab() -> None:
         ]
     )
     st.dataframe(comp_df, use_container_width=True, hide_index=True)
+
+    aar_md = _build_aar_markdown(
+        scenario_title=scenario.title,
+        scenario_desc=scenario.description,
+        step_now=step_now,
+        max_steps=scenario.max_steps,
+        m_a=m_a,
+        m_b=m_b,
+    )
+    st.download_button(
+        label="📥 Download Incident After-Action Report (.md)",
+        data=aar_md,
+        file_name=f"fireline_aar_{scenario.scenario_id}_step{step_now}.md",
+        mime="text/markdown",
+    )
 
     # Time-series charts
     st.subheader("Evolution Over Time")
