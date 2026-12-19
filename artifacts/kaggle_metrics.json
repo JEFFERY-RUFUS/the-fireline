@@ -1,0 +1,27 @@
+{
+  "status": "Not trained",
+  "trained": false,
+  "reason": "Dataset files not found in data/raw/.",
+  "dataset_url": "https://www.kaggle.com/datasets/fantineh/next-day-wildfire-spread",
+  "dataset_disclaimer": "Public substitute dataset (U.S., ~1 km resolution, daily intervals). NOT confirmed as satisfying the organizers' mandatory core-data requirement. Does NOT validate 100 m or 10-minute simulator forecasts.",
+  "inspection": {
+    "data_dir": "data\\raw",
+    "found": false,
+    "source_name": "kaggle_next_day_wildfire_spread",
+    "readme_files": [],
+    "tfrecord_splits": {
+      "train": 0,
+      "val": 0,
+      "test": 0
+    },
+    "other_files": [],
+    "detected_features": [],
+    "detected_mask_values": {},
+    "sample_patch_shape": null,
+    "notes": [
+      "Kaggle dataset is a PUBLIC SUBSTITUTE (U.S., ~1 km, daily).",
+      "NOT confirmed as satisfying organizers' mandatory core-data requirement."
+    ]
+  },
+  "updated_at_utc": "2026-12-19T20:37:25.333266+00:00"
+}

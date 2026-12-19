@@ -1,0 +1,15 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Raw external datasets (keep folder placeholder, do not commit large TFRecords)
+data/raw/*
+!data/raw/.gitkeep
+
+# Local runtime artifacts (keep summary metrics & docs if desired; exclude large models if needed)
+*.tmp
+.DS_Store
+Thumbs.db
