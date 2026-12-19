@@ -48,6 +48,70 @@ st.set_page_config(
     layout="wide",
 )
 
+CUSTOM_CSS = """
+<style>
+.fireline-hero {
+    background: linear-gradient(120deg, #7f1d1d 0%, #c2410c 52%, #d97706 100%);
+    padding: 18px 22px;
+    border-radius: 12px;
+    color: #ffffff;
+    margin-bottom: 14px;
+    box-shadow: 0 4px 14px rgba(127, 29, 29, 0.22);
+}
+.fireline-hero h1 {
+    margin: 0;
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    color: #ffffff;
+}
+.fireline-hero p {
+    margin: 4px 0 10px 0;
+    font-size: 0.94rem;
+    color: #ffedd5;
+}
+.fireline-pill {
+    display: inline-block;
+    background: rgba(17, 24, 39, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    margin-right: 6px;
+}
+.kpi-card {
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 12px 14px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+.kpi-a { border-left: 5px solid #ea580c; }
+.kpi-b { border-left: 5px solid #0d9488; }
+.kpi-delta { border-left: 5px solid #2563eb; }
+.kpi-label {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748b;
+    font-weight: 700;
+}
+.kpi-value {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin-top: 2px;
+}
+.kpi-sub {
+    font-size: 0.80rem;
+    color: #475569;
+    margin-top: 2px;
+}
+</style>
+"""
+
 
 def _init_or_reset_sessions(scenario_id: str, seed: int, max_steps: int) -> None:
     scenario = build_scenario(scenario_id=scenario_id, seed=seed, max_steps=max_steps)
@@ -61,12 +125,12 @@ def _render_legend_bar() -> None:
     items = []
     for label, hex_color in LEGEND_COLORS.items():
         items.append(
-            f"<span style='display:inline-flex;align-items:center;margin-right:14px;margin-bottom:4px;font-size:0.82rem;'>"
+            f"<span style='display:inline-flex;align-items:center;margin-right:14px;margin-bottom:4px;font-size:0.82rem;color:#f8fafc;'>"
             f"<span style='width:12px;height:12px;background:{hex_color};display:inline-block;"
-            f"border:1px solid #1f2937;margin-right:5px;border-radius:2px;'></span>{label}</span>"
+            f"border:1px solid #ffffff;margin-right:6px;border-radius:3px;'></span>{label}</span>"
         )
     st.markdown(
-        "<div style='padding:8px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:10px;'>"
+        "<div style='padding:10px 14px;background:linear-gradient(90deg,#0f172a,#1e293b);border:1px solid #334155;border-radius:8px;margin-bottom:12px;'>"
         + "".join(items)
         + "</div>",
         unsafe_allow_html=True,
@@ -155,10 +219,46 @@ def _render_sim_tab() -> None:
     m_a = sess_a.metrics().to_dict()
     m_b = sess_b.metrics().to_dict()
 
-    st.subheader("Live Policy Comparison")
     delta_ha = float(m_b["hectares_burned"]) - float(m_a["hectares_burned"])
     delta_res = int(m_b["resource_units_used"]) - int(m_a["resource_units_used"])
     delta_km = float(m_b["crew_distance_km"]) - float(m_a["crew_distance_km"])
+    delta_color = "#059669" if delta_ha < 0 else ("#dc2626" if delta_ha > 0 else "#334155")
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.markdown(
+        f"<div class='kpi-card kpi-a'>"
+        f"<div class='kpi-label'>Policy A: Nearest Front</div>"
+        f"<div class='kpi-value'>{m_a['hectares_burned']:.0f} ha burned</div>"
+        f"<div class='kpi-sub'>{_format_containment(m_a)} · {m_a['resource_units_used']} units</div>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+    k2.markdown(
+        f"<div class='kpi-card kpi-b'>"
+        f"<div class='kpi-label'>Policy B: Risk-Aware</div>"
+        f"<div class='kpi-value'>{m_b['hectares_burned']:.0f} ha burned</div>"
+        f"<div class='kpi-sub'>{_format_containment(m_b)} · {m_b['fireline_cells']} fireline cells</div>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+    k3.markdown(
+        f"<div class='kpi-card kpi-delta'>"
+        f"<div class='kpi-label'>Burned Delta (B − A)</div>"
+        f"<div class='kpi-value' style='color:{delta_color};'>{delta_ha:+.0f} ha</div>"
+        f"<div class='kpi-sub'>Negative = Policy B saved area</div>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+    k4.markdown(
+        f"<div class='kpi-card kpi-delta'>"
+        f"<div class='kpi-label'>Crew Effort Delta (B − A)</div>"
+        f"<div class='kpi-value'>{delta_km:+.2f} km</div>"
+        f"<div class='kpi-sub'>Resource units: {delta_res:+d}</div>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+    st.subheader("Live Policy Comparison")
     if m_a["contained"] and m_b["contained"] and m_a["minutes_to_containment"] is not None and m_b["minutes_to_containment"] is not None:
         delta_t_str = f"{int(m_b['minutes_to_containment']) - int(m_a['minutes_to_containment']):+d} min"
     else:
@@ -414,8 +514,18 @@ For an unburned cell `j` adjacent (8-connected) to a burning cell `i`:
 
 
 def main() -> None:
-    st.title("🔥 Ooty Hacks Mission 01: THE FIRELINE")
-    st.caption("Offline Wildfire Simulation & Firefighting Dispatch Decision-Support Prototype")
+    st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+    st.markdown(
+        "<div class='fireline-hero'>"
+        "<h1>🔥 Ooty Hacks Mission 01: THE FIRELINE</h1>"
+        "<p>Offline Wildfire Spread Simulation &amp; Firefighting Dispatch Decision-Support Prototype</p>"
+        "<span class='fireline-pill'>64 × 64 Grid · 100 m/cell</span>"
+        "<span class='fireline-pill'>10-Min Time Steps</span>"
+        "<span class='fireline-pill'>Policy A vs Policy B</span>"
+        "<span class='fireline-pill'>100% Offline · No Cloud APIs</span>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
 
     tab_sim, tab_kaggle, tab_docs = st.tabs(
         [

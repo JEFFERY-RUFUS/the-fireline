@@ -13,21 +13,21 @@ from .scenarios import GRID_SIZE, STEP_MINUTES, TerrainLayers
 from .simulation import BARRIER, BURNED_OUT, BURNING, FIRELINE, UNBURNED
 
 # Distinct color palette for grid states (RGB in [0..1])
-COLOR_BURNING = np.array([0.96, 0.26, 0.14])  # vivid fire red-orange
-COLOR_BURNED = np.array([0.22, 0.21, 0.24])  # dark ash charcoal
-COLOR_BARRIER = np.array([0.33, 0.56, 0.78])  # river / road / rock slate-blue
-COLOR_FIRELINE = np.array([0.08, 0.84, 0.78])  # bright teal containment line
+COLOR_BURNING = np.array([1.00, 0.27, 0.10])  # vivid glowing fire orange-red
+COLOR_BURNED = np.array([0.19, 0.18, 0.22])   # deep ash charcoal
+COLOR_BARRIER = np.array([0.23, 0.51, 0.96])  # cobalt river / road / rock
+COLOR_FIRELINE = np.array([0.02, 0.87, 0.78]) # bright cyan-teal containment line
 
 # Legend swatch hex strings (reused in UI)
 LEGEND_COLORS = {
-    "Unburned (light→dense fuel)": "#5a7f4e",
-    "Active Fire": "#f54224",
-    "Burned Out": "#38363d",
-    "Natural Barrier (river/road/rock)": "#548fc7",
-    "Crew Fireline": "#14d6c7",
-    "Active Crew": "#f7e017",
-    "Crew in Cooldown": "#ff9f1c",
-    "Unavailable Crew": "#9ca3af",
+    "Unburned (light→dense fuel)": "#4d8b55",
+    "Active Fire": "#ff451a",
+    "Burned Out": "#302e38",
+    "Natural Barrier (river/road/rock)": "#3b82f6",
+    "Crew Fireline": "#05dec7",
+    "Active Crew": "#fde047",
+    "Crew in Cooldown": "#fb923c",
+    "Unavailable Crew": "#94a3b8",
 }
 
 
@@ -37,16 +37,16 @@ def _compose_rgb_grid(session: DispatchSession, show_risk_overlay: bool = False)
     grid = state.grid
     veg = state.layers.vegetation
 
-    # Soft sage-to-deep-forest base tint proportional to vegetation fuel load
-    r_ch = 0.72 - 0.44 * veg
-    g_ch = 0.80 - 0.30 * veg
-    b_ch = 0.62 - 0.34 * veg
+    # Vibrant sage-to-emerald forest base tint proportional to vegetation fuel load
+    r_ch = 0.68 - 0.48 * veg
+    g_ch = 0.84 - 0.28 * veg
+    b_ch = 0.54 - 0.32 * veg
     rgb = np.stack([r_ch, g_ch, b_ch], axis=-1).astype(np.float32)
 
-    # Subtle elevation hillshade-ish brightness cue
+    # Subtle elevation hillshade brightness cue
     elev = state.layers.elevation
     e_norm = (elev - float(elev.min())) / max(float(elev.max() - elev.min()), 1.0)
-    rgb *= (0.86 + 0.20 * e_norm)[..., None]
+    rgb *= (0.85 + 0.22 * e_norm)[..., None]
     rgb = np.clip(rgb, 0.0, 1.0)
 
     # Optional translucent risk overlay on UNBURNED frontier cells
@@ -56,8 +56,8 @@ def _compose_rgb_grid(session: DispatchSession, show_risk_overlay: bool = False)
         if r_max > 0.0:
             rn = np.clip(risk / r_max, 0.0, 1.0)
             mask = (grid == UNBURNED) & (rn > 0.08)
-            amber = np.array([1.0, 0.78, 0.12], dtype=np.float32)
-            alpha = (0.58 * rn[mask])[..., None]
+            amber = np.array([1.0, 0.78, 0.08], dtype=np.float32)
+            alpha = (0.64 * rn[mask])[..., None]
             rgb[mask] = (1.0 - alpha) * rgb[mask] + alpha * amber
 
     rgb[grid == BARRIER] = COLOR_BARRIER
@@ -198,17 +198,17 @@ def render_side_by_side(
     )
 
     handles = [
-        mpatches.Patch(color="#5a7f4e", label="Unburned (veg tint)"),
-        mpatches.Patch(color="#f54224", label="Active Fire"),
-        mpatches.Patch(color="#38363d", label="Burned Out"),
-        mpatches.Patch(color="#548fc7", label="Natural Barrier"),
-        mpatches.Patch(color="#14d6c7", label="Crew Fireline"),
-        mpatches.Patch(color="#ffca1f", label="Frontier Risk (Policy B)"),
-        plt.Line2D([0], [0], marker="o", color="w", label="Active Crew", markerfacecolor="#f7e017",
+        mpatches.Patch(color="#4d8b55", label="Unburned (veg tint)"),
+        mpatches.Patch(color="#ff451a", label="Active Fire"),
+        mpatches.Patch(color="#302e38", label="Burned Out"),
+        mpatches.Patch(color="#3b82f6", label="Natural Barrier"),
+        mpatches.Patch(color="#05dec7", label="Crew Fireline"),
+        mpatches.Patch(color="#ffc714", label="Frontier Risk (Policy B)"),
+        plt.Line2D([0], [0], marker="o", color="w", label="Active Crew", markerfacecolor="#fde047",
                    markeredgecolor="#111827", markersize=8),
-        plt.Line2D([0], [0], marker="o", color="w", label="Cooldown", markerfacecolor="#ff9f1c",
+        plt.Line2D([0], [0], marker="o", color="w", label="Cooldown", markerfacecolor="#fb923c",
                    markeredgecolor="#111827", markersize=8),
-        plt.Line2D([0], [0], marker="X", color="w", label="Unavailable", markerfacecolor="#9ca3af",
+        plt.Line2D([0], [0], marker="X", color="w", label="Unavailable", markerfacecolor="#94a3b8",
                    markeredgecolor="#111827", markersize=8),
     ]
     fig.legend(
