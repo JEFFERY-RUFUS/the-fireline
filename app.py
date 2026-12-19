@@ -115,6 +115,42 @@ CUSTOM_CSS = """
     color: #cbd5e1;
     margin-top: 2px;
 }
+/* Sleek segmented pill tab bar */
+div[data-baseweb="tab-list"] {
+    background: linear-gradient(90deg, #0f172a 0%, #1e293b 100%);
+    padding: 6px 8px;
+    border-radius: 12px;
+    border: 1px solid #334155;
+    gap: 8px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+button[data-baseweb="tab"] {
+    border-radius: 9px !important;
+    padding: 8px 18px !important;
+    color: #cbd5e1 !important;
+    background: transparent !important;
+    font-weight: 600 !important;
+    font-size: 0.92rem !important;
+    transition: all 0.2s ease !important;
+    border: 1px solid transparent !important;
+}
+button[data-baseweb="tab"]:hover {
+    background: rgba(249, 115, 22, 0.14) !important;
+    color: #ffffff !important;
+    border-color: rgba(249, 115, 22, 0.35) !important;
+}
+button[data-baseweb="tab"][aria-selected="true"] {
+    background: linear-gradient(120deg, #ea580c 0%, #d97706 100%) !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    box-shadow: 0 3px 12px rgba(234, 88, 12, 0.45) !important;
+}
+div[data-baseweb="tab-highlight"] {
+    display: none !important;
+}
+div[data-baseweb="tab-border"] {
+    display: none !important;
+}
 </style>
 """
 
@@ -601,9 +637,9 @@ def main() -> None:
 
     tab_sim, tab_kaggle, tab_docs = st.tabs(
         [
-            "1. Simulation & Dispatch",
-            "2. Kaggle Spread Model (Separate)",
-            "3. Assumptions, Units & Data Hooks",
+            "🔥 1. Simulation & Dispatch",
+            "🧪 2. Kaggle Spread Model (Separate)",
+            "📐 3. Assumptions, Units & Data Hooks",
         ]
     )
     with tab_sim:
